@@ -34,6 +34,7 @@ use App\Livewire\Subscriptions\SubscriptionDetail;
 use App\Livewire\Subscriptions\SubscriptionForm;
 use App\Livewire\Subscriptions\SubscriptionList;
 use App\Livewire\System\FluxLedgerAccountList;
+use App\Livewire\System\FluxOrderForm;
 use App\Livewire\System\IntegrationSettings;
 use App\Livewire\Users\UserList;
 use Illuminate\Support\Facades\Route;
@@ -70,6 +71,8 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/projekte/typen', ProjectTypeList::class)->name('project-types.index');
     Route::livewire('/projekte/{project}', ProjectDetail::class)->name('projects.show');
     Route::livewire('/projekte/{project}/bearbeiten', ProjectForm::class)->name('projects.edit');
+
+    Route::livewire('/auftraege', FluxOrderForm::class)->name('flux-orders.create');
 
     Route::livewire('/leistungen', ServiceOverview::class)->name('services.index');
     Route::livewire('/serienrechnungen', RecurringInvoiceReconciliation::class)->name('recurring-invoices.index');
