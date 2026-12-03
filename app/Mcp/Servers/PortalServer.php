@@ -20,6 +20,7 @@ use App\Mcp\Tools\Insights\GlobalSuchen;
 use App\Mcp\Tools\Insights\HistorieLesen;
 use App\Mcp\Tools\Insights\KennzahlenLesen;
 use App\Mcp\Tools\Insights\NotizSpeichern;
+use App\Mcp\Tools\Lexoffice\LexofficeAbgleichStarten;
 use App\Mcp\Tools\Pricing\PreisaenderungAbbrechen;
 use App\Mcp\Tools\Pricing\PreisaenderungPlanen;
 use App\Mcp\Tools\Pricing\PreisDirektSetzen;
@@ -38,6 +39,7 @@ use App\Mcp\Tools\Registrar\BestandZuordnen;
 use App\Mcp\Tools\Registrar\DnsAenderungAnwenden;
 use App\Mcp\Tools\Registrar\DnsAenderungPlanen;
 use App\Mcp\Tools\Registrar\DnsZoneLesen;
+use App\Mcp\Tools\Registrar\DomainAbgleichStarten;
 use App\Mcp\Tools\Registrar\DomainSpeichern;
 use App\Mcp\Tools\Services\KatalogabgleichLesen;
 use App\Mcp\Tools\Services\KatalogaenderungEntscheiden;
@@ -98,6 +100,10 @@ use Laravel\Mcp\Server\Attributes\Version;
       gepflegte Domain liegt, gehoert in eine Notiz (`notiz-speichern` mit
       `typ: domain`): das Anbieterfeld benennt Anschluesse, keine Registrare
       ohne solchen.
+
+    `domain-abgleich-starten` und `lexoffice-abgleich-starten` fordern auf
+    ausdruecklichen Wunsch die bestehenden Abgleiche im Hintergrund an. Das ist
+    keine Abschlussbestaetigung. Der Lexoffice-Serienrechnungsabgleich schreibt nur ins Portal.
 
     Zu Subscriptions:
 
@@ -191,6 +197,8 @@ class PortalServer extends Server
         BestandSuchen::class,
         BestandZuordnen::class,
         DomainSpeichern::class,
+        DomainAbgleichStarten::class,
+        LexofficeAbgleichStarten::class,
 
         DnsZoneLesen::class,
         DnsAenderungPlanen::class,

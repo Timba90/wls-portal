@@ -73,6 +73,16 @@ return [
             'after_commit' => false,
         ],
 
+        // Lange Importe bekommen eine eigene Sichtbarkeitsfrist (laenger als der Worker-Timeout).
+        'redis-sync' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'inventory-sync',
+            'retry_after' => 1830,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

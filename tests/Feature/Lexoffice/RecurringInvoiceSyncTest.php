@@ -8,6 +8,7 @@ use App\Models\LexofficeRecurringTemplate;
 use App\Models\LexofficeRecurringTemplateItem;
 use App\Support\Lexoffice\LexofficeClient;
 use App\Support\Lexoffice\LexofficeException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
@@ -185,6 +186,7 @@ it('skips unchanged templates and keeps manual assignments when items are reread
     expect($result['fetched'])->toBe(0);
 
     // Geaendert: Positionen werden neu gelesen, die Zuordnung bleibt.
+    Http::swap(new Factory);
     fakeLexoffice([lexofficeTemplate('tpl-1', 'contact-1', 'Beispiel AG', [lexofficeLine('Hosting', 12, id: 'line-1')], updated: '2026-11-10T10:00:00.000+01:00')]);
     $result = app(SyncLexofficeRecurringTemplates::class)->handle();
 

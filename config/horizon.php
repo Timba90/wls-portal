@@ -210,10 +210,19 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        'supervisor-inventory-sync' => [
+            'connection' => 'redis-sync',
+            'queue' => ['inventory-sync'],
+            'balance' => 'simple',
+            'maxProcesses' => 1,
+            'tries' => 1,
+            'timeout' => 1810,
+        ],
     ],
 
     'environments' => [
         'production' => [
+            'supervisor-inventory-sync' => [],
             'supervisor-1' => [
                 'maxProcesses' => 10,
                 'balanceMaxShift' => 1,
@@ -222,6 +231,7 @@ return [
         ],
 
         'local' => [
+            'supervisor-inventory-sync' => [],
             'supervisor-1' => [
                 'maxProcesses' => 3,
             ],

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Actions\Registrar\SyncRegistrarInventory;
 use App\Support\Registrar\RegistrarClientFactory;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Der taegliche Abgleich (§60).
@@ -24,6 +25,20 @@ class SyncRegistrarInventoryCommand extends Command
     protected $description = 'Gleicht den Domainbestand aller eingerichteten Anbieter ab';
 
     public function handle(RegistrarClientFactory $factory, SyncRegistrarInventory $sync): int
+    {
+        $status = Cache::lock('inventory-sync:running:registrar', 3600)
+            ->get(fn (): int => $this->synchronize($factory, $sync));
+
+        if ($status === false) {
+            $this->components->warn('Ein Abgleich läuft bereits.');
+
+            return self::FAILURE;
+        }
+
+        return $status;
+    }
+
+    private function synchronize(RegistrarClientFactory $factory, SyncRegistrarInventory $sync): int
     {
         $anschluesse = $factory->configured();
 

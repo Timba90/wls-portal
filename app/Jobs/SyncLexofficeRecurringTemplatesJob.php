@@ -21,7 +21,13 @@ class SyncLexofficeRecurringTemplatesJob implements ShouldBeUnique, ShouldQueue
 
     public int $timeout = 600;
 
-    public int $uniqueFor = 600;
+    public int $uniqueFor = 3600;
+
+    public function __construct()
+    {
+        $this->onConnection('redis-sync');
+        $this->onQueue('inventory-sync');
+    }
 
     public function handle(SyncLexofficeRecurringTemplates $sync): void
     {
