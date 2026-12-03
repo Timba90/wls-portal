@@ -26,6 +26,8 @@ class SyncLexofficeRecurringTemplates
 {
     public const string LastRunCacheKey = 'lexoffice:recurring-templates:last-run';
 
+    public const string RunLockKey = 'inventory-sync:running:lexoffice';
+
     public function __construct(
         private LinkLexofficeContacts $linkContacts,
         private MatchLexofficeTemplateItems $matchItems,
@@ -36,7 +38,24 @@ class SyncLexofficeRecurringTemplates
      */
     public function handle(?LexofficeClient $client = null): array
     {
-        $client ??= app(LexofficeClient::class);
+        $lock = Cache::lock(self::RunLockKey, 3600);
+
+        if (! $lock->get()) {
+            throw new LexofficeException('Ein Lexoffice-Abgleich läuft bereits.');
+        }
+
+        try {
+            return $this->runWithLog($client ?? app(LexofficeClient::class));
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @return array{templates: int, fetched: int, removed: int, linked_customers: int, matched_items: int}
+     */
+    private function runWithLog(LexofficeClient $client): array
+    {
         $startedAt = now();
 
         try {
