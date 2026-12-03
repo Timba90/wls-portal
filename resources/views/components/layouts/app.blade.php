@@ -55,6 +55,7 @@
                                 label="Kunden" :count="$navCounts['customers']" />
                     <x-nav-item route="projects.index" match="projects.*" icon="rectangle-group"
                                 label="Projekte" :count="$navCounts['projects']" />
+                    <x-nav-item route="flux-orders.create" icon="clipboard-document-list" label="Aufträge" />
                     <x-nav-item route="services.index" icon="clipboard-document-list"
                                 label="Leistungen" :count="$navCounts['services']" />
                     <x-nav-item route="recurring-invoices.index" icon="arrow-path"
