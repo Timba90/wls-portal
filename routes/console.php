@@ -32,3 +32,9 @@ Schedule::command('lexoffice:serienrechnungen')
     ->timezone(config('app.timezone'))
     ->onOneServer()
     ->withoutOverlapping();
+
+Schedule::command('flux:abos-abgleichen')
+    ->dailyAt('06:00')
+    ->timezone('Europe/Berlin')
+    ->onOneServer()
+    ->withoutOverlapping();

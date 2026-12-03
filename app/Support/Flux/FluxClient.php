@@ -126,6 +126,164 @@ class FluxClient
         }
     }
 
+    public function salesOrderOptions(string $type = 'order'): array
+    {
+        $types = $this->orderCollection('order-types', ['per_page' => 100]);
+        $currencies = $this->orderCollection('currencies', ['per_page' => 100]);
+        $rates = $this->orderCollection('vat-rates', ['per_page' => 100]);
+        $euros = array_values(array_filter($currencies, fn (array $row): bool => ($row['iso'] ?? null) === 'EUR'));
+        if (count($euros) !== 1 || ! is_int($euros[0]['id'] ?? null)) {
+            throw new FluxException('Flux hat keine eindeutige Euro-Währung geliefert.');
+        }
+
+        return [
+            'currency_id' => $euros[0]['id'],
+            'types' => $this->optionList($types, fn (array $row): bool => ($row['order_type_enum'] ?? null) === $type && ($row['is_active'] ?? null) === true),
+            'rates' => $this->optionList($rates, fn (array $row): bool => ($row['is_sales'] ?? null) === true),
+        ];
+    }
+
+    public function salesOrderAddresses(string $search): array
+    {
+        $rows = $this->orderCollection('addresses', ['filter' => ['name' => $search], 'per_page' => 30]);
+
+        return array_values(array_map(fn (array $row): array => [
+            'id' => $row['id'],
+            'name' => $row['name'].' · '.trim(($row['zip'] ?? '').' '.($row['city'] ?? '')).' · Adresse '.$row['id'],
+        ], array_filter($rows, $this->isOrderAddress(...))));
+    }
+
+    public function salesOrderAddress(int $id): array
+    {
+        $row = $this->orderRecord('GET', 'addresses/'.$id);
+        if (! $this->isOrderAddress($row) || $row['id'] !== $id) {
+            throw new FluxException('Bitte eine aktive Haupt- oder Rechnungsadresse des Flux-Kunden wählen.');
+        }
+
+        return ['id' => $row['id'], 'contact_id' => $row['contact_id'], 'name' => $row['name']];
+    }
+
+    public function validateSalesOrderReferences(array $payload): void
+    {
+        $address = $this->salesOrderAddress($payload['address_id']);
+        if ($address['contact_id'] !== $payload['contact_id']) {
+            throw new FluxException('Die Rechnungsadresse wurde einem anderen Flux-Kunden zugeordnet.');
+        }
+        $options = $this->salesOrderOptions();
+        if ($options['currency_id'] !== $payload['currency_id'] || ! isset($options['types'][$payload['order_type_id']])) {
+            throw new FluxException('Der gewählte Flux-Auftragstyp oder die Währung ist nicht mehr verfügbar.');
+        }
+        foreach ($payload['positions'] as $line) {
+            if (! isset($options['rates'][$line['vat_rate_id']])) {
+                throw new FluxException('Ein gewählter Umsatzsteuersatz ist in Flux nicht als Verkaufssteuersatz verfügbar.');
+            }
+        }
+        $this->validateSalesOrderTax($payload);
+    }
+
+    public function validateSalesOrderTax(array $payload): void
+    {
+        $contact = $this->orderRecord('GET', 'contacts/'.$payload['contact_id']);
+        if ($contact['id'] !== $payload['contact_id']) {
+            throw new FluxException('Der gewählte Flux-Kunde kann nicht bestätigt werden.');
+        }
+        $fixedVatRate = $contact['vat_rate_id'] ?? null;
+        foreach ($payload['positions'] as $line) {
+            if ($fixedVatRate !== null && $fixedVatRate !== $line['vat_rate_id']) {
+                throw new FluxException('Für diesen Kunden überschreibt Flux den gewählten Umsatzsteuersatz. Bitte den in Flux hinterlegten Steuersatz verwenden.');
+            }
+        }
+    }
+
+    public function findOrderByUuid(string $uuid): ?array
+    {
+        $rows = $this->orderCollection('orders', ['filter' => ['uuid' => $uuid], 'per_page' => 2]);
+        if ($rows === []) {
+            return null;
+        }
+        if (count($rows) !== 1 || ($rows[0]['uuid'] ?? null) !== $uuid) {
+            throw new FluxException('Die Suche nach dem Flux-Auftrag war nicht eindeutig.');
+        }
+
+        return $rows[0];
+    }
+
+    public function createOrder(array $payload): array
+    {
+        return $this->orderRecord('POST', 'orders', $payload + ['tenant_id' => $this->tenantId()]);
+    }
+
+    public function orderWithPositions(int $id, bool $withSchedules = false): array
+    {
+        return $this->orderRecord('GET', 'orders/'.$id, ['include' => $withSchedules ? 'orderPositions,schedules' : 'orderPositions']);
+    }
+
+    public function createOrderPosition(array $payload): array
+    {
+        return $this->orderRecord('POST', 'order-positions', $payload + ['tenant_id' => $this->tenantId()]);
+    }
+
+    private function optionList(array $rows, callable $accept): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            if ($accept($row) && is_int($row['id'] ?? null) && is_string($row['name'] ?? null)) {
+                $out[$row['id']] = $row['name'];
+            }
+        }
+
+        return $out;
+    }
+
+    private function isOrderAddress(array $row): bool
+    {
+        return is_int($row['id'] ?? null) && is_int($row['contact_id'] ?? null)
+            && ($row['is_active'] ?? null) === true
+            && (($row['is_main_address'] ?? null) === true || ($row['is_invoice_address'] ?? null) === true)
+            && is_string($row['name'] ?? null);
+    }
+
+    private function orderCollection(string $path, array $query): array
+    {
+        $page = $this->request('GET', $path, $query)['data'] ?? null;
+        $rows = $page['data'] ?? null;
+        if (! is_array($rows) || ! array_is_list($rows) || count(array_filter($rows, 'is_array')) !== count($rows)) {
+            throw new FluxException('Flux hat keine gültige Liste geliefert.');
+        }
+
+        return $rows;
+    }
+
+    private function orderRecord(string $method, string $path, array $data = []): array
+    {
+        $record = $this->request($method, $path, $data)['data'] ?? null;
+        if (! is_array($record) || ! is_int($record['id'] ?? null) || $record['id'] < 1) {
+            throw new FluxException('Flux hat keinen gültigen Datensatz bestätigt.');
+        }
+
+        return $record;
+    }
+
+    public function orderType(int $id): array
+    {
+        $row = $this->orderRecord('GET', 'order-types/'.$id);
+        if ($row['id'] !== $id || ($row['is_active'] ?? null) !== true) {
+            throw new FluxException('Der gewählte Flux-Auftragstyp ist nicht aktiv.');
+        }
+
+        return $row;
+    }
+
+    public function createSubscriptionSchedule(array $payload): array
+    {
+        return $this->orderRecord('POST', 'schedules', $payload);
+    }
+
+    public function activateSubscriptionSchedule(int $id): void
+    {
+        $this->orderRecord('PUT', 'schedules', ['id' => $id, 'is_active' => true]);
+    }
+
     private function request(string $method, string $path, array $data = []): array
     {
         if (! $this->isConfigured()) {
@@ -142,7 +300,7 @@ class FluxClient
         if (! $response->successful()) {
             throw new FluxException(match ($response->status()) {
                 401, 403 => 'Flux-Zugang oder Berechtigung wurde abgelehnt.',
-                422 => 'Flux hat die Kontendaten abgelehnt. Bitte Eingaben und Mandanten prüfen.',
+                422 => 'Flux hat die Daten abgelehnt. Bitte Eingaben und Mandanten prüfen.',
                 429 => 'Flux begrenzt die Anfragen. Bitte später erneut versuchen.',
                 default => 'Flux hat keine erfolgreiche Antwort geliefert.',
             });

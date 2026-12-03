@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['customer_id', 'cadence', 'annual_anchor'])]
+#[Fillable(['customer_id', 'cadence', 'annual_anchor', 'flux_settings'])]
 class FluxBillingPlan extends Model
 {
     use Auditable;
@@ -47,8 +47,13 @@ class FluxBillingPlan extends Model
         return $this->hasMany(FluxBillingGroup::class)->orderBy('id');
     }
 
+    public function runs(): HasMany
+    {
+        return $this->hasMany(FluxBillingRun::class)->latest();
+    }
+
     protected function casts(): array
     {
-        return ['annual_anchor' => 'immutable_date', 'customer_id' => 'integer'];
+        return ['annual_anchor' => 'immutable_date', 'customer_id' => 'integer', 'flux_settings' => 'array'];
     }
 }

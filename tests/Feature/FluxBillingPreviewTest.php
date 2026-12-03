@@ -44,15 +44,15 @@ it('renders a private preview and keeps the invoice title independent from the i
     $action = app(PreviewFluxBilling::class);
     $first = $action->forPlan($plan, FluxBillingPlan::today());
     expect($first['run']->toDateString())->toBe('2026-12-31')
-        ->and($first['invoice_lines'])->toBe([['title' => 'Pauschale Leuchtturm', 'net_cents' => 2000, 'details' => []]]);
+        ->and($first['invoice_lines'])->toBe([['group_id' => $group->id, 'title' => 'Pauschale Leuchtturm', 'net_cents' => 2000, 'details' => []]]);
     $form->set('showMembers', true)->set('priceMode', 'fixed')->set('fixedPrice', '17,50')->call('saveGroup')->assertHasNoErrors();
     $second = $action->forPlan($plan->fresh(), FluxBillingPlan::today());
-    expect($second['invoice_lines'])->toBe([['title' => 'Pauschale Leuchtturm', 'net_cents' => 1750, 'details' => ['example-intern.de', 'example-weiter.de']]]);
+    expect($second['invoice_lines'])->toBe([['group_id' => $group->id, 'title' => 'Pauschale Leuchtturm', 'net_cents' => 1750, 'details' => ['example-intern.de', 'example-weiter.de']]]);
 
     $memberId = $group->members()->where('domain_id', $domain->id)->sole()->id;
     $form->call('endMember', $group->id, $memberId)->assertSee('Nicht mehr ab 31.12.2026');
     $third = $action->forPlan($plan->fresh(), FluxBillingPlan::today());
-    expect($third['invoice_lines'])->toBe([['title' => 'Pauschale Leuchtturm', 'net_cents' => 1750, 'details' => ['example-weiter.de']]])
+    expect($third['invoice_lines'])->toBe([['group_id' => $group->id, 'title' => 'Pauschale Leuchtturm', 'net_cents' => 1750, 'details' => ['example-weiter.de']]])
         ->and(FluxBillingMember::query()->count())->toBe(2)
         ->and(FluxBillingMember::findOrFail($memberId)->ends_before->toDateString())->toBe('2026-12-31');
     Http::assertNothingSent();

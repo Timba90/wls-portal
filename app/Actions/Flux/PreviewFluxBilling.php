@@ -17,9 +17,9 @@ use Illuminate\Validation\ValidationException;
 
 class PreviewFluxBilling
 {
-    public function add(FluxBillingPlan $plan, FluxBillingGroup $group, string $kind, int $source, int $cents): void
+    public function add(FluxBillingPlan $plan, FluxBillingGroup $group, string $kind, int $source, int $cents, ?CarbonImmutable $run = null): void
     {
-        DB::transaction(function () use ($plan, $group, $kind, $source, $cents): void {
+        DB::transaction(function () use ($plan, $group, $kind, $source, $cents, $run): void {
             Customer::query()->where('status', CustomerStatus::Active)->lockForUpdate()->findOrFail($plan->customer_id);
             $plan->groups()->findOrFail($group->id);
             $domain = $kind === 'domain'
@@ -34,7 +34,7 @@ class PreviewFluxBilling
                 throw ValidationException::withMessages(['sourceId' => 'Bitte eine Domain oder abrechenbare Leistung dieses Kunden wählen.']);
             }
 
-            $start = $plan->nextRun(FluxBillingPlan::today())->toDateString();
+            $start = ($run ?? $plan->nextRun(FluxBillingPlan::today()))->toDateString();
             $existing = FluxBillingMember::query()
                 ->where(fn (Builder $q) => $q->whereNull('ends_before')->orWhereDate('ends_before', '>', $start))
                 ->where(function (Builder $q) use ($domain, $service): void {
@@ -78,9 +78,9 @@ class PreviewFluxBilling
         }, 3);
     }
 
-    public function forPlan(FluxBillingPlan $plan, CarbonImmutable $today): array
+    public function forPlan(FluxBillingPlan $plan, CarbonImmutable $today, ?CarbonImmutable $scheduledRun = null): array
     {
-        $run = $plan->nextRun($today);
+        $run = $scheduledRun ?? $plan->nextRun($today);
         $runDate = $run->toDateString();
         $plan->loadMissing(['groups.members.domain', 'groups.members.service', 'customer']);
         $activeItems = LexofficeRecurringTemplateItem::query()
@@ -119,6 +119,7 @@ class PreviewFluxBilling
             $groups[] = ['group' => $group, 'active' => $active, 'blockers' => $blockers];
             if ($active->isNotEmpty() && $blockers === []) {
                 $invoiceLines[] = [
+                    'group_id' => $group->id,
                     'title' => $group->invoice_title,
                     'net_cents' => $netCents,
                     'details' => $group->show_members ? $active->pluck('source_label')->values()->all() : [],
