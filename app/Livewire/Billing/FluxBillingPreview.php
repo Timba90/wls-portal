@@ -314,6 +314,11 @@ class FluxBillingPreview extends Component
         $customer = $plan?->customer;
         $selectedGroup = $this->groupId === null ? null : $plan?->groups()->find($this->groupId);
 
+        $customerOptions = Customer::query()->where('status', CustomerStatus::Active)
+            ->get(['id', 'type', 'company_name', 'academic_title', 'first_name', 'last_name'])
+            ->map(fn (Customer $customer): array => ['label' => $customer->displayName(), 'value' => (string) $customer->id])
+            ->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
+
         return view('livewire.billing.flux-billing-preview', [
             'plans' => $plans,
             'runs' => $plan?->runs()->limit(10)->get() ?? collect(),
@@ -322,7 +327,7 @@ class FluxBillingPreview extends Component
             'selectedGroup' => $selectedGroup,
             'plan' => $plan,
             'result' => $plan ? app(PreviewFluxBilling::class)->forPlan($plan, FluxBillingPlan::today()) : null,
-            'customers' => Customer::query()->where('status', CustomerStatus::Active)->orderBy('company_name')->orderBy('last_name')->get(),
+            'customerOptions' => $customerOptions,
             'domains' => $customer === null || $selectedGroup === null || $this->sourceKind !== 'domain'
                 ? collect()
                 : Domain::query()->where('customer_id', $customer->id)->orderBy('name')->get(),
