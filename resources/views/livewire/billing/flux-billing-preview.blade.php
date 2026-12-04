@@ -8,22 +8,25 @@
         <div class="min-w-0 space-y-5">
             <x-card>
                 <x-slot:header><h2 class="font-semibold">Abrechnungspläne</h2></x-slot:header>
-                <form wire:submit="createPlan" class="grid min-w-0 items-end gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    <div class="min-w-0 rounded-lg border border-accent/40 bg-accent/5 p-3" data-testid="flux-customer-picker">
+                <form wire:submit="createPlan" @class(['grid min-w-0 items-start gap-4 md:grid-cols-2', 'xl:grid-cols-3' => $cadence === 'annual'])>
+                    <div class="min-w-0 [&_[x-ref=button]]:min-h-11" data-testid="flux-customer-picker">
                         <x-select.styled wire:model="customerId" label="Kunde auswählen" placeholder="Kundenname suchen oder auswählen"
                                          :options="$customerOptions" searchable required />
                     </div>
-                    <label class="flex min-w-0 flex-col gap-1 text-sm font-medium">
-                        Abrechnung
-                        <select wire:model.live="cadence" class="min-h-11 w-full min-w-0 rounded-md border border-line bg-panel px-3 py-2 text-base text-ink">
+                    <div class="min-w-0">
+                        <x-select.native wire:model.live="cadence" label="Abrechnung" class="min-h-11" data-testid="flux-cadence">
                             <option value="monthly">Monatlich zum Monatsende</option>
                             <option value="annual">Jährlich zum vereinbarten Termin</option>
-                        </select>
-                    </label>
+                        </x-select.native>
+                    </div>
                     @if ($cadence === 'annual')
-                        <div class="min-w-0"><x-input type="date" wire:model="annualAnchor" label="Erster Jahrestermin" required /></div>
+                        <div class="min-w-0">
+                            <x-input type="date" wire:model="annualAnchor" label="Erster Jahrestermin" class="min-h-11" required />
+                        </div>
                     @endif
-                    <div class="md:col-span-2 xl:col-span-3"><x-button type="submit" class="w-full sm:w-auto" wire:loading.attr="disabled">Plan anlegen oder öffnen</x-button></div>
+                    <div class="col-span-full">
+                        <x-button type="submit" class="w-full sm:w-auto" wire:loading.attr="disabled">Plan anlegen oder öffnen</x-button>
+                    </div>
                 </form>
 
                 @if ($plans->isNotEmpty())
