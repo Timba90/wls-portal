@@ -53,13 +53,6 @@ class FluxBillingPreview extends Component
 
     public string $feedback = '';
 
-    public string $fluxAddressId = '';
-
-    public string $fluxAddressSearch = '';
-
-    #[Locked]
-    public array $fluxAddressChoices = [];
-
     #[Locked]
     public array $fluxAboChoices = [];
 
@@ -72,26 +65,14 @@ class FluxBillingPreview extends Component
     public function lookupFluxOptions(FluxClient $flux): void
     {
         $this->plan();
-        $this->validate(['fluxAddressSearch' => ['nullable', 'string', 'min:2', 'max:120']]);
         try {
             $subscription = $flux->salesOrderOptions('subscription');
             $this->fluxAboChoices = $subscription['types'];
             $this->fluxVatChoices = $subscription['rates'];
             $this->fluxSalesChoices = $flux->salesOrderOptions()['types'];
-            $this->fluxAddressChoices = $this->fluxAddressSearch === '' ? [] : $flux->salesOrderAddresses(trim($this->fluxAddressSearch));
-            if ($this->fluxAddressSearch !== '' && $this->fluxAddressChoices === []) {
-                $this->addError('flux', 'Keine passende aktive Rechnungsadresse gefunden.');
-            }
         } catch (FluxException $e) {
             $this->addError('flux', $e->getMessage());
         }
-    }
-
-    public function chooseFluxAddress(int $id): void
-    {
-        $this->plan();
-        abort_unless(collect($this->fluxAddressChoices)->contains(fn ($row) => $row['id'] === $id), 422);
-        $this->fluxAddressId = (string) $id;
     }
 
     public string $fluxAboTypeId = '';
@@ -118,8 +99,7 @@ class FluxBillingPreview extends Component
     private function loadFluxSettings(): void
     {
         $settings = $this->plan()->flux_settings ?? [];
-        $this->reset('fluxAddressSearch', 'fluxAddressChoices');
-        $this->fluxAddressId = (string) ($settings['address_id'] ?? '');
+        $this->reset('fluxAboChoices', 'fluxSalesChoices', 'fluxVatChoices');
         $this->fluxAboTypeId = (string) ($settings['order_type_id'] ?? '');
         $this->fluxSalesTypeId = (string) ($settings['result_type_id'] ?? '');
         $this->fluxVatId = (string) ($settings['vat_rate_id'] ?? '');
@@ -136,7 +116,6 @@ class FluxBillingPreview extends Component
             return;
         }
         $data = $this->validate([
-            'fluxAddressId' => ['required', 'integer', 'min:1'],
             'fluxAboTypeId' => ['required', 'integer', 'min:1'],
             'fluxSalesTypeId' => ['required_if:automatic,true', 'nullable', 'integer', 'min:1'],
             'fluxVatId' => ['required', 'integer', 'min:1'],
@@ -148,7 +127,11 @@ class FluxBillingPreview extends Component
         }
 
         try {
-            $address = $flux->salesOrderAddress((int) $data['fluxAddressId']);
+            $customer = $plan->customer;
+            if ((int) $customer?->flux_tenant_id !== $flux->tenantId() || ! $customer?->flux_contact_id || ! $customer->flux_contact_uuid) {
+                throw new FluxException('Diesen Portal-Kunden zuerst mit WLS Flux abgleichen.');
+            }
+            $address = $flux->linkedBillingAddress((int) $customer->flux_contact_id, $customer->flux_contact_uuid);
             $options = $flux->salesOrderOptions('subscription');
             $aboType = (int) $data['fluxAboTypeId'];
             $vat = (int) $data['fluxVatId'];

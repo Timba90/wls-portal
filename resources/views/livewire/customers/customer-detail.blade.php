@@ -52,6 +52,16 @@
             <x-alert color="green" class="mb-3.5">{{ session('erfolg') }}</x-alert>
         @endif
 
+        @if ($fluxAddress = $customer->flux_billing_address)
+            <div class="mb-3.5 rounded-lg border border-line bg-panel p-4 text-sm">
+                <h2 class="font-semibold">Rechnungsadresse aus WLS Flux</h2>
+                <p>{{ $fluxAddress['name'] }}</p>
+                @if (filled($fluxAddress['street'] ?? null))<p>{{ $fluxAddress['street'] }}</p>@endif
+                <p>{{ trim(($fluxAddress['zip'] ?? '').' '.($fluxAddress['city'] ?? '')) }}</p>
+                @if (filled($fluxAddress['country_name'] ?? null))<p>{{ $fluxAddress['country_name'] }}</p>@endif
+            </div>
+        @endif
+
         @if ($customer->isArchived())
             <x-alert color="amber" class="mb-3.5" title="Archivierter Kunde">
                 Dieser Kunde ist archiviert und erscheint nicht in der globalen Suche.

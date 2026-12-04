@@ -1,5 +1,9 @@
 <div>
     <x-page title="Flux-Abo-Vorschau" subtitle="Domains und Leistungen verwalten, Abo-Läufe prüfen und unversendete Flux-Testentwürfe anlegen.">
+        <x-slot:actions>
+            <x-button outline :href="route('customers.flux')" wire:navigate>Flux-Kundenabgleich</x-button>
+        </x-slot:actions>
+
         @if ($feedback)
             <p role="status" class="mb-4 rounded-lg border px-4 py-3 text-sm">{{ $feedback }}</p>
         @endif
@@ -45,22 +49,21 @@
             @if ($plan && $result)
                 <x-card>
                     <x-slot:header><h2 class="font-semibold">Flux-Anbindung und Testlauf</h2></x-slot:header>
-                    <p class="mb-3 text-sm">Wähle die Flux-Rechnungsadresse des richtigen Kunden und den Verkaufssteuersatz. Ein Test überträgt ausschließlich einen nicht terminierten Abo-Entwurf. Er erzeugt keine Rechnung und versendet keine E-Mail.</p>
-                    <form wire:submit="lookupFluxOptions" class="mb-3 grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                        <x-input wire:model="fluxAddressSearch" label="Flux-Kundenname suchen" />
-                        <x-button type="submit" wire:loading.attr="disabled">Adressen und Typen nachschlagen</x-button>
+                    <p class="mb-3 text-sm">Die Rechnungsadresse kommt direkt vom verknüpften WLS-Flux-Kunden. Ein Testentwurf wird nicht terminiert und löst keine Rechnung oder E-Mail aus.</p>
+                    @if ($billingAddress = $plan->customer?->flux_billing_address)
+                        <p class="mb-3 text-sm"><strong>Flux-Rechnungsadresse:</strong> {{ $billingAddress['name'] }}, {{ trim(($billingAddress['zip'] ?? '').' '.($billingAddress['city'] ?? '')) }}</p>
+                    @else
+                        <p class="mb-3 text-sm">Dieser Kunde muss zuerst im <a wire:navigate class="underline" href="{{ route('customers.flux') }}">Flux-Kundenabgleich</a> geprüft werden.</p>
+                    @endif
+                    <form wire:submit="lookupFluxOptions" class="mb-3">
+                        <x-button type="submit" wire:loading.attr="disabled">Auftragstypen und Steuersätze nachschlagen</x-button>
                     </form>
-                    @foreach ($fluxAddressChoices as $choice)
-                        <button class="mb-2 min-h-11 w-full max-w-full rounded-md border border-line px-3 py-2 text-left text-sm wrap-anywhere sm:mr-2 sm:w-auto" type="button" wire:key="flux-address-{{ $choice['id'] }}"
-                                wire:click="chooseFluxAddress({{ $choice['id'] }})">{{ $choice['name'] }}</button>
-                    @endforeach
                     @if ($fluxAboChoices)
                         <p class="mb-2 text-sm">Abo-Typen: {{ collect($fluxAboChoices)->map(fn ($name, $id) => $id.' '.$name)->implode(', ') }}.
                             Steuersätze: {{ collect($fluxVatChoices)->map(fn ($name, $id) => $id.' '.$name)->implode(', ') }}.
                             Folgeaufträge: {{ collect($fluxSalesChoices)->map(fn ($name, $id) => $id.' '.$name)->implode(', ') }}.</p>
                     @endif
                     <form wire:submit="saveFluxSettings" class="grid min-w-0 items-end gap-3 lg:grid-cols-2">
-                        <x-input type="number" min="1" wire:model="fluxAddressId" label="Flux-Rechnungsadresse (ID)" required />
                         <x-input type="number" min="1" wire:model="fluxAboTypeId" label="Flux-Abo-Auftragstyp (ID)" required />
                         <x-input type="number" min="1" wire:model="fluxVatId" label="Flux-Verkaufssteuersatz (ID)" required />
                         <x-input type="number" min="1" wire:model="fluxSalesTypeId" label="Flux-Folgeauftragstyp (ID, für reguläre Läufe)" />
@@ -74,9 +77,8 @@
                         @endif
                         <div class="lg:col-span-2"><x-button type="submit" class="w-full sm:w-auto" wire:loading.attr="disabled">Flux-Zuordnung speichern</x-button></div>
                     </form>
-                    @if ($plan->flux_settings)
+                    @if ($plan->flux_settings && $billingAddress)
                         <p class="mt-4 text-sm">
-                            Verknüpft: {{ $plan->flux_settings['address_name'] }}.
                             Reguläre Läufe {{ $plan->flux_settings['automatic'] ? 'aktiviert' : 'aus' }},
                             Kundenversand {{ ($plan->flux_settings['auto_send'] ?? false) && config('services.flux.allow_billing_email') ? 'aktiviert' : 'aus' }}.
                         </p>

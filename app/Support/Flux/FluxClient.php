@@ -153,6 +153,58 @@ class FluxClient
         ], array_filter($rows, $this->isOrderAddress(...))));
     }
 
+    /** Complete, validated collection; no writes may be based on a partial directory. */
+    public function customerDirectory(string $resource): array
+    {
+        if (! in_array($resource, ['contacts', 'addresses'], true)) {
+            throw new FluxException('Ungültiges Flux-Verzeichnis.');
+        }
+        $rows = [];
+        $last = $total = null;
+        for ($page = 1; $page <= 50; $page++) {
+            $data = $this->request('GET', $resource, ['per_page' => 100, 'page' => $page])['data'] ?? null;
+            if (! is_array($data) || ($data['current_page'] ?? null) !== $page || ! is_array($data['data'] ?? null)
+                || ! is_int($data['last_page'] ?? null) || $data['last_page'] < $page
+                || ! is_int($data['total'] ?? null) || $data['total'] < 0
+                || ($last !== null && ($last !== $data['last_page'] || $total !== $data['total']))) {
+                throw new FluxException('Das Flux-Kundenverzeichnis ist unvollständig.');
+            }
+            $last = $data['last_page'];
+            $total = $data['total'];
+            foreach ($data['data'] as $row) {
+                if (! is_int($row['id'] ?? null) || $row['id'] < 1 || isset($rows[$row['id']])) {
+                    throw new FluxException('Flux hat ungültige oder doppelte Einträge geliefert.');
+                }
+                $rows[$row['id']] = $row;
+            }
+            if ($page === $last && count($rows) === $total) {
+                return $rows;
+            }
+            if ($page === $last) {
+                break;
+            }
+        }
+
+        throw new FluxException('Das Flux-Kundenverzeichnis ist unvollständig.');
+    }
+
+    /** The default is supplied by Flux and must still belong to the linked contact. */
+    public function linkedBillingAddress(int $contactId, string $uuid): array
+    {
+        $contact = $this->orderRecord('GET', 'contacts/'.$contactId);
+        $addressId = $contact['invoice_address_id'] ?? $contact['main_address_id'] ?? null;
+        if (($contact['id'] ?? null) !== $contactId || ($contact['uuid'] ?? null) !== $uuid || ! empty($contact['deleted_at'])
+            || ! is_int($addressId) || $addressId < 1) {
+            throw new FluxException('Der verknüpfte Flux-Kunde oder seine Rechnungsadresse ist nicht mehr verfügbar.');
+        }
+        $address = $this->salesOrderAddress($addressId);
+        if ($address['contact_id'] !== $contactId) {
+            throw new FluxException('Die Rechnungsadresse gehört nicht zum verknüpften Flux-Kunden.');
+        }
+
+        return $address;
+    }
+
     public function salesOrderAddress(int $id): array
     {
         $row = $this->orderRecord('GET', 'addresses/'.$id);
@@ -239,6 +291,7 @@ class FluxClient
     {
         return is_int($row['id'] ?? null) && is_int($row['contact_id'] ?? null)
             && ($row['is_active'] ?? null) === true
+            && empty($row['deleted_at'])
             && (($row['is_main_address'] ?? null) === true || ($row['is_invoice_address'] ?? null) === true)
             && is_string($row['name'] ?? null);
     }

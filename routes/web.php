@@ -16,6 +16,7 @@ use App\Livewire\Contacts\ContactRoleList;
 use App\Livewire\Customers\CustomerDetail;
 use App\Livewire\Customers\CustomerForm;
 use App\Livewire\Customers\CustomerList;
+use App\Livewire\Customers\FluxCustomerReconciliation;
 use App\Livewire\CustomFields\CustomFieldDefinitionList;
 use App\Livewire\Dashboard\DashboardPage;
 use App\Livewire\Profile\ProfilePage;
@@ -46,6 +47,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::livewire('/kunden', CustomerList::class)->name('customers.index');
     Route::livewire('/kunden/neu', CustomerForm::class)->name('customers.create');
+    Route::livewire('/kunden/flux-abgleich', FluxCustomerReconciliation::class)->name('customers.flux');
     Route::livewire('/kunden/{customer}', CustomerDetail::class)->name('customers.show');
     Route::livewire('/kunden/{customer}/bearbeiten', CustomerForm::class)->name('customers.edit');
 
