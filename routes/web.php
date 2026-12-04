@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DocumentController;
 use App\Livewire\Archive\ArchivePage;
+use App\Livewire\Billing\FluxBillingPreview;
 use App\Livewire\Billing\RecurringInvoiceReconciliation;
 use App\Livewire\Catalog\CategoryList;
 use App\Livewire\Catalog\ProductDetail;
@@ -72,6 +73,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/projekte/{project}/bearbeiten', ProjectForm::class)->name('projects.edit');
 
     Route::livewire('/leistungen', ServiceOverview::class)->name('services.index');
+    Route::livewire('/flux-abo-vorschau', FluxBillingPreview::class)->name('flux-billing.preview');
     Route::livewire('/serienrechnungen', RecurringInvoiceReconciliation::class)->name('recurring-invoices.index');
 
     Route::livewire('/domains', DomainList::class)->name('domains.index');
