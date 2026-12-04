@@ -1,7 +1,11 @@
 <?php
 
 use App\Actions\Flux\SyncFluxCustomers;
+use App\Jobs\SyncFluxCustomersJob;
 use App\Livewire\Customers\FluxCustomerReconciliation;
+use App\Mcp\Servers\PortalServer;
+use App\Mcp\Tools\Flux\FluxKundenabgleichStarten;
+use App\Mcp\Tools\Flux\FluxKundenabgleichStatus;
 use App\Models\Customer;
 use App\Models\User;
 use App\Support\Flux\FluxClient;
@@ -10,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 function fluxCustomerFixture(int $id, string $number, string $name, int $addressId, string $city = 'Kempten'): array
@@ -90,6 +95,30 @@ it('does not create customers from generic contacts, archived matches, or incomp
         ->and(Customer::query()->where('company_name', 'Neue GmbH')->sole()->flux_contact_id)->toBe(40)
         ->and(app(SyncFluxCustomers::class)->handle(true, $since)['imported'])->toBe(0)
         ->and(Customer::count())->toBe(2);
+});
+
+it('exposes an authenticated MCP trigger and returns only aggregated results after the job', function (): void {
+    $customer = Customer::factory()->company()->create(['company_name' => 'Leuchtturm GmbH']);
+    fakeFluxCustomers([fluxCustomerFixture(40, $customer->customer_number, 'Leuchtturm GmbH', 3)]);
+    Queue::fake();
+    $user = User::factory()->create();
+    $token = $user->createToken('Test')->plainTextToken;
+    $list = $this->withToken($token)->postJson(route('mcp.portal'), [
+        'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list',
+    ])->assertOk()->json('result.tools');
+    expect(array_column($list, 'name'))->toContain('flux-kundenabgleich-starten', 'flux-kundenabgleich-status');
+
+    PortalServer::actingAs($user)->tool(FluxKundenabgleichStarten::class)->assertOk()->assertSee('angefordert');
+    PortalServer::actingAs($user)->tool(FluxKundenabgleichStarten::class)->assertOk()->assertSee('angefordert');
+    Queue::assertPushedOn('inventory-sync', SyncFluxCustomersJob::class);
+    Queue::assertPushed(SyncFluxCustomersJob::class, 1);
+    Http::assertNothingSent();
+
+    (new SyncFluxCustomersJob)->handle(app(SyncFluxCustomers::class));
+
+    PortalServer::actingAs($user)->tool(FluxKundenabgleichStatus::class)->assertOk()
+        ->assertSee('abgeschlossen')->assertSee('linked')->assertDontSee('Leuchtturm');
+    expect($customer->fresh()->flux_contact_id)->toBe(40);
 });
 
 it('offers a deliberate import for a verified customer outside the WLS numbering series', function (): void {

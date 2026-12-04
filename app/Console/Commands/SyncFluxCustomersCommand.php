@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Actions\Flux\SyncFluxCustomers;
 use App\Support\Flux\FluxException;
-use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -19,12 +18,6 @@ class SyncFluxCustomersCommand extends Command
 
     public function handle(SyncFluxCustomers $sync): int
     {
-        $cutoff = config('services.flux.customer_import_since');
-        if ($cutoff !== null && (! is_string($cutoff) || ! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $cutoff))) {
-            $this->error('FLUX_CUSTOMER_IMPORT_SINCE benötigt einen UTC-Zeitpunkt, z. B. 2026-12-04T10:00:00Z.');
-
-            return self::FAILURE;
-        }
         $parts = [$this->option('portal-customer'), $this->option('flux-contact'), $this->option('flux-uuid')];
         $confirmed = null;
         if ($parts !== [null, null, null]) {
@@ -38,7 +31,9 @@ class SyncFluxCustomersCommand extends Command
         }
 
         try {
-            $result = $sync->handle((bool) $this->option('apply'), $cutoff ? CarbonImmutable::parse($cutoff) : null, $confirmed);
+            $result = $confirmed === null
+                ? $sync->runConfigured((bool) $this->option('apply'))
+                : $sync->handle(true, confirmed: $confirmed);
         } catch (FluxException $e) {
             $this->error($e->getMessage());
 

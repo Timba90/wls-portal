@@ -15,7 +15,48 @@ use Illuminate\Support\Str;
 
 class SyncFluxCustomers
 {
+    public const LAST_RUN_CACHE_KEY = 'flux-customer-sync:last-run';
+
     public function __construct(private FluxClient $flux, private CreateCustomer $createCustomer) {}
+
+    public function runConfigured(bool $apply): array
+    {
+        try {
+            $cutoff = config('services.flux.customer_import_since');
+            $since = null;
+            if ($cutoff !== null) {
+                try {
+                    $since = is_string($cutoff) ? CarbonImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cutoff, 'UTC') : null;
+                } catch (\InvalidArgumentException) {
+                    $since = null;
+                }
+                if (! $since instanceof CarbonImmutable || $since->format('Y-m-d\TH:i:s\Z') !== $cutoff) {
+                    throw new FluxException('FLUX_CUSTOMER_IMPORT_SINCE benötigt einen gültigen UTC-Zeitpunkt.');
+                }
+            }
+            $result = $this->handle($apply, $since);
+        } catch (\Throwable $e) {
+            if ($apply) {
+                Cache::put(self::LAST_RUN_CACHE_KEY, [
+                    'status' => 'fehlgeschlagen',
+                    'abgeschlossen_am' => now()->toIso8601String(),
+                    'hinweis' => $e instanceof FluxException ? $e->getMessage() : 'Der Portal-Abgleich konnte nicht abgeschlossen werden.',
+                ], now()->addDays(14));
+            }
+
+            throw $e;
+        }
+
+        if ($apply) {
+            Cache::put(self::LAST_RUN_CACHE_KEY, [
+                'status' => 'abgeschlossen',
+                'abgeschlossen_am' => now()->toIso8601String(),
+                'ergebnis' => $result,
+            ], now()->addDays(14));
+        }
+
+        return $result;
+    }
 
     public function handle(bool $apply, ?CarbonImmutable $importSince = null, ?array $confirmed = null): array
     {

@@ -16,6 +16,8 @@ use App\Mcp\Tools\Customers\KundeLesen;
 use App\Mcp\Tools\Customers\KundeLoeschen;
 use App\Mcp\Tools\Customers\KundenSuchen;
 use App\Mcp\Tools\Customers\KundeSpeichern;
+use App\Mcp\Tools\Flux\FluxKundenabgleichStarten;
+use App\Mcp\Tools\Flux\FluxKundenabgleichStatus;
 use App\Mcp\Tools\Insights\GlobalSuchen;
 use App\Mcp\Tools\Insights\HistorieLesen;
 use App\Mcp\Tools\Insights\KennzahlenLesen;
@@ -104,6 +106,8 @@ use Laravel\Mcp\Server\Attributes\Version;
     `domain-abgleich-starten` und `lexoffice-abgleich-starten` fordern auf
     ausdruecklichen Wunsch die bestehenden Abgleiche im Hintergrund an. Das ist
     keine Abschlussbestaetigung. Der Lexoffice-Serienrechnungsabgleich schreibt nur ins Portal.
+    `flux-kundenabgleich-starten` arbeitet genauso im Hintergrund;
+    `flux-kundenabgleich-status` liefert den zuletzt abgeschlossenen Lauf. Flux wird nur gelesen.
 
     Zu Subscriptions:
 
@@ -199,6 +203,8 @@ class PortalServer extends Server
         DomainSpeichern::class,
         DomainAbgleichStarten::class,
         LexofficeAbgleichStarten::class,
+        FluxKundenabgleichStarten::class,
+        FluxKundenabgleichStatus::class,
 
         DnsZoneLesen::class,
         DnsAenderungPlanen::class,

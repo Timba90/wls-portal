@@ -7,7 +7,6 @@ use App\Enums\CustomerStatus;
 use App\Models\Customer;
 use App\Support\Flux\FluxClient;
 use App\Support\Flux\FluxException;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -36,8 +35,7 @@ class FluxCustomerReconciliation extends Component
     public function refreshDirectory(SyncFluxCustomers $sync): void
     {
         try {
-            $since = config('services.flux.customer_import_since');
-            $result = $sync->handle(true, $since ? CarbonImmutable::parse($since) : null);
+            $result = $sync->runConfigured(true);
             $this->feedback = sprintf('%d neu verknüpft, %d geprüft, %d neu übernommen. %d Portal-Kunden bleiben zur Prüfung offen. %d neue Flux-Kontakte wurden nicht übernommen.',
                 $result['linked'], $result['refreshed'], $result['imported'], $result['review'], $result['new_for_review']);
             $this->reset('customerId', 'importMode', 'search', 'choices');
