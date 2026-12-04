@@ -24,6 +24,16 @@ afterEach(function (): void {
     CarbonImmutable::setTestNow();
 });
 
+it('omits empty and whitespace-only names from the customer picker', function (): void {
+    $this->actingAs(User::factory()->create());
+    Customer::factory()->company()->create(['company_name' => null]);
+    Customer::factory()->company()->create(['company_name' => '   ']);
+    $named = Customer::factory()->company()->create(['company_name' => '  Leuchtturm GmbH  ']);
+
+    Livewire::test(FluxBillingPreview::class)
+        ->assertViewHas('customerOptions', [['label' => 'Leuchtturm GmbH', 'value' => (string) $named->id]]);
+});
+
 it('renders a private preview and keeps the invoice title independent from the internal content', function (): void {
     $this->get(route('flux-billing.preview'))->assertRedirect(route('login'));
     $user = User::factory()->create();
