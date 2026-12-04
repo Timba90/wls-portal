@@ -335,6 +335,7 @@ class Customer extends Model
     protected function casts(): array
     {
         return [
+            'flux_billing_address' => 'array',
             'type' => CustomerType::class,
             'status' => CustomerStatus::class,
             'gender' => Gender::class,

@@ -4,7 +4,7 @@
 
 1. **Flux-Abo-Vorschau** öffnen, einen internen Testkunden und Monat oder Jahr wählen. Beim Jahrestakt den gewünschten ersten regulären Termin eintragen.
 2. Sammelposition anlegen, freien Rechnungstitel und Preisart wählen. Zwei Domains oder Leistungen zuordnen. Optional eine zweite Position mit sichtbarer Aufschlüsselung anlegen.
-3. Unter **Flux-Anbindung und Testlauf** dieselbe Testadresse in Flux suchen und bestätigen. Abo-Typ und passenden Verkaufssteuersatz übernehmen. Ohne reguläre Läufe ist der Folgeauftragstyp optional.
+3. Unter **Flux-Anbindung und Testlauf** prüfen, ob die Rechnungsadresse des internen, mit Flux abgeglichenen Testkunden angezeigt wird. Abo-Typ und passenden Verkaufssteuersatz übernehmen. Ohne reguläre Läufe ist der Folgeauftragstyp optional.
 4. **Flux-Testentwurf anlegen** und bestätigen. In Flux die zurückgemeldete Nummer und den Titel `WLS TEST` suchen. Position, Nettobetrag und optional sichtbare Einzelheiten mit der Portal-Vorschau vergleichen. Der Entwurf hat **keinen Zeitplan**.
 5. Derselbe Test mit unverändertem Stand ergibt dieselbe Nummer. Nach Entfernen eines Mitglieds bleibt das Mitglied im Portalverlauf; ein neuer Testentwurf enthält es nicht mehr. Die Aufschlüsselung alter Übertragungen ändert sich nicht.
 

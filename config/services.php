@@ -4,6 +4,8 @@ return [
     'flux' => [
         'base_url' => 'https://flux.weblab-studio.de/api',
         'allowed_host' => 'flux.weblab-studio.de',
+        'customer_sync' => (bool) env('FLUX_CUSTOMER_SYNC', false),
+        'customer_import_since' => env('FLUX_CUSTOMER_IMPORT_SINCE'),
         'allow_billing_runs' => (bool) env('FLUX_ALLOW_BILLING_RUNS', false),
         'allow_billing_email' => (bool) env('FLUX_ALLOW_BILLING_EMAIL', false),
     ],

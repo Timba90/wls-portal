@@ -78,10 +78,17 @@ class TransferFluxBillingRun
             throw new FluxException('Kundenversand ist serverseitig nicht freigegeben.');
         }
 
+        $customer = $plan->customer;
+        if ((int) $customer->flux_tenant_id !== $this->flux->tenantId()
+            || (int) $customer->flux_contact_id !== $settings['contact_id'] || ! $customer->flux_contact_uuid) {
+            throw new FluxException('Der Abo-Kunde ist nicht eindeutig mit WLS Flux verknüpft. Bitte die Zuordnung prüfen und den Plan erneut speichern.');
+        }
+        $address = $this->flux->linkedBillingAddress((int) $customer->flux_contact_id, $customer->flux_contact_uuid);
+
         $snapshot = [
             'tenant_id' => $settings['tenant_id'],
-            'address_id' => $settings['address_id'],
-            'contact_id' => $settings['contact_id'],
+            'address_id' => $address['id'],
+            'contact_id' => $address['contact_id'],
             'order_type_id' => $settings['order_type_id'],
             'currency_id' => $settings['currency_id'],
             'vat_rate_id' => $settings['vat_rate_id'],

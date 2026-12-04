@@ -33,6 +33,7 @@ afterEach(fn () => CarbonImmutable::setTestNow());
 function fluxBillingPlan(): FluxBillingPlan
 {
     $customer = Customer::factory()->create();
+    $customer->forceFill(['flux_tenant_id' => 1, 'flux_contact_id' => 2, 'flux_contact_uuid' => '00000000-0000-4000-8000-000000000002', 'flux_billing_address' => ['id' => 3, 'name' => 'Testadresse']])->save();
     $plan = FluxBillingPlan::query()->create([
         'customer_id' => $customer->id, 'cadence' => 'monthly',
         'flux_settings' => [
@@ -65,7 +66,7 @@ function fakeFluxBilling(bool $lostOrder = false, bool $unexpectedPosition = fal
             ['GET', '/api/order-types/8'] => $record($type),
             ['GET', '/api/currencies'] => $page([['id' => 1, 'iso' => 'EUR']]),
             ['GET', '/api/vat-rates'] => $page([['id' => 13, 'is_sales' => true, 'name' => '19%']]),
-            ['GET', '/api/contacts/2'] => $record(['id' => 2, 'vat_rate_id' => null]),
+            ['GET', '/api/contacts/2'] => $record(['id' => 2, 'uuid' => '00000000-0000-4000-8000-000000000002', 'invoice_address_id' => 3, 'vat_rate_id' => null]),
             ['GET', '/api/orders'] => $page($state->order ? [$state->order] : []),
             ['POST', '/api/orders'] => (function () use ($r, $state, $record, $lostOrder): mixed {
                 $state->creates++;
@@ -130,6 +131,16 @@ it('transfers exactly one draft from the portal, never schedules it, and does no
         ->and($state->creates)->toBe(1)->and($state->lines)->toHaveCount(1)
         ->and($state->lines[0]['name'])->toBe('Freier Titel')->and($state->lines[0]['description'])->toBeNull();
     Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/schedules') || str_contains($r->body(), 'example-intern.de'));
+});
+
+it('blocks an Abo if its saved Flux contact belongs to another Portal customer', function (): void {
+    $plan = fluxBillingPlan();
+    $plan->update(['flux_settings' => array_replace($plan->flux_settings, ['contact_id' => 999])]);
+    $state = fakeFluxBilling();
+
+    expect(fn () => app(TransferFluxBillingRun::class)->handle($plan))->toThrow(FluxException::class, 'nicht eindeutig');
+    expect($state->creates)->toBe(0);
+    Http::assertNothingSent();
 });
 
 it('recovers a lost remote create response without duplicating and includes only explicitly visible details', function (): void {

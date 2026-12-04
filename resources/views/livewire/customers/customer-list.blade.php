@@ -14,6 +14,7 @@
 <div>
     <x-page title="Kunden" subtitle="Alle Firmen- und Privatkunden mit ihren Kennzahlen.">
         <x-slot:actions>
+            <x-button outline :href="route('customers.flux')" wire:navigate>Flux-Kundenabgleich</x-button>
             <x-button icon="plus" :href="route('customers.create')" wire:navigate>Kunde anlegen</x-button>
         </x-slot:actions>
 
