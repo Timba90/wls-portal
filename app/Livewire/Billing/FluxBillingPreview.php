@@ -316,7 +316,8 @@ class FluxBillingPreview extends Component
 
         $customerOptions = Customer::query()->where('status', CustomerStatus::Active)
             ->get(['id', 'type', 'company_name', 'academic_title', 'first_name', 'last_name'])
-            ->map(fn (Customer $customer): array => ['label' => $customer->displayName(), 'value' => (string) $customer->id])
+            ->map(fn (Customer $customer): array => ['label' => trim($customer->displayName()), 'value' => (string) $customer->id])
+            ->filter(fn (array $option): bool => $option['label'] !== '')
             ->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
 
         return view('livewire.billing.flux-billing-preview', [
