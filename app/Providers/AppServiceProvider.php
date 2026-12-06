@@ -49,6 +49,26 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // DB-Schutz (12/2026): DB-zerstörende artisan-Befehle + PHPUnit blockieren — auf allem außer testing/local.
+        // Hintergrund: Cron-Agent leerte am 29.11.2026 per PHPUnit die Prod-DB (APP_ENV war production).
+        // Bewusst nicht nur 'production': manche Prod-Instanzen tragen fälschlich APP_ENV=staging.
+        $dbGuardActive = ! $this->app->environment('testing', 'local');
+        if ($dbGuardActive && $this->app->runningInConsole()) {
+            $this->app['events']->listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) {
+                $blocked = ['test', 'migrate:fresh', 'migrate:reset', 'migrate:refresh', 'db:wipe'];
+                if (in_array($event->command, $blocked, true)) {
+                    fwrite(STDERR, "BLOCKED: '{$event->command}' ist auf dieser Umgebung gesperrt (DB-Schutz).\n");
+                    exit(1);
+                }
+            });
+        }
+        // PHPUnit direkt (vendor/bin/phpunit) umgeht artisan: außerhalb testing → harter Stopp.
+        if ($dbGuardActive
+            && (defined('PHPUNIT_COMPOSER_INSTALL') || class_exists('PHPUnit\Framework\TestCase', false))) {
+            fwrite(STDERR, "BLOCKED: PHPUnit auf dieser Umgebung (APP_ENV=" . $this->app->environment() . "). Tests laufen nur mit APP_ENV=testing.\n");
+            exit(1);
+        }
+        // // Ende DB-Schutz v3
         $this->configurePasswordRules();
         $this->configureModels();
         $this->configureLicenseCostCache();
